@@ -1,13 +1,18 @@
+// relay_controller.c
 #include "relay_controller.h"
+#include "freertos/idf_additions.h"
+#include "freertos/projdefs.h"
+#include "frequency_adjust.h"
 #include "driver/i2c_master.h"
 #include "esp_log.h"
 #include "esp_check.h"
 
 
-static const char *TAG = "I2C_SCANNER"; 
-
+static const char *TAG = "RELAY_CONTROL"; 
+static relay_cfg_t rel_cfg;
 static i2c_master_bus_handle_t s_bus_handle = NULL;
 static i2c_master_dev_handle_t s_dev_handle = NULL;
+
 
 
 // some defines
@@ -24,7 +29,7 @@ static i2c_master_dev_handle_t s_dev_handle = NULL;
 #define CMD_CBOX_GRIP     0b0100u
 #define CMD_CBOX_RELAX    0b1001u
 
-esp_err_t relay_controller_init(void) {
+static esp_err_t relay_controller_init(void) {
 
   const i2c_master_bus_config_t bus_cfg = {
     .i2c_port = I2C_NUM_0,  // auto-select available port
@@ -71,7 +76,7 @@ esp_err_t relay_controller_init(void) {
 }
 
 
-uint8_t scan_for_i2c_device(i2c_master_bus_handle_t s_bus_handle) {
+static uint8_t scan_for_i2c_device(i2c_master_bus_handle_t s_bus_handle) {
   for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
     if (i2c_master_probe(s_bus_handle, addr, 50) == ESP_OK) {
       return addr;
@@ -81,7 +86,7 @@ uint8_t scan_for_i2c_device(i2c_master_bus_handle_t s_bus_handle) {
 }  // fcn: scan_i2c_device
 
 
-esp_err_t relay_controller_set_channel(int channel, bool on) {
+static esp_err_t relay_controller_set_channel(int channel, bool on) {
   // TODO: read-modify-write the relay expander's output register
   // for now this is a placeholder
   uint8_t buf[2];
@@ -92,35 +97,48 @@ esp_err_t relay_controller_set_channel(int channel, bool on) {
 }
 
 
-esp_err_t relay_controller_set_via_mask(uint8_t mask) {
+static esp_err_t relay_controller_set_via_mask(uint8_t mask) {
   uint8_t buf[] = {CMD_CHANNEL_CTRL, mask};
   return i2c_master_transmit(s_dev_handle, buf, sizeof(buf), I2C_TIMEOUT_MS);
 }
 
 
-esp_err_t relay_controller_unset_all(void) {
+static esp_err_t relay_controller_unset_all(void) {
   uint8_t buf[] = {CMD_CHANNEL_CTRL, 0};
   return i2c_master_transmit(s_dev_handle, buf, sizeof(buf), I2C_TIMEOUT_MS);
 }
 
 
-esp_err_t enable_grip_mode() {
+static esp_err_t enable_grip_mode() {
   // enable grip mode
   // 00100
   return relay_controller_set_via_mask(CMD_CBOX_GRIP);
 }
 
 
-esp_err_t enable_release_mode(void) {
+static esp_err_t enable_release_mode(void) {
   // enable release mode
   // bits: 10101
   return relay_controller_set_via_mask(CMD_CBOX_RELEASE);
 }
 
 
-esp_err_t enable_relax_mode(void) {
+static esp_err_t enable_relax_mode(void) {
   // enable RELAX mode
   // transition of bits 1 and 5 from high to low or low to high. bit 3 must be low
   return relay_controller_set_via_mask(CMD_CBOX_RELAX);
 }
 
+static void relay_controller_task(void* arg) {
+
+  while (1) {
+    vTaskDelay(pdMS_TO_TICKS(1000.0f));
+    ESP_LOGI(TAG, "waiting ...");
+  }
+}
+
+
+// start the relay controller
+void relay_controller_start(void) {
+  xTaskCreate(relay_controller_task, "relay_controller", 3072, NULL, 5, NULL);
+}

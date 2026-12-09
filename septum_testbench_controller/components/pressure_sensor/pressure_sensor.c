@@ -97,16 +97,12 @@ void print_buffer(uint8_t nof_to_show) {
 }
 
 
-void pres_sens_start(void) {
+static void pres_sens_task(void *arg) {
 
-  adc_oneshot_unit_handle_t adc_unit = adc_hub_get(ADC_UNIT_1);
+  // get the adc_unit handle
+  adc_oneshot_unit_handle_t adc_unit = (adc_oneshot_unit_handle_t)arg;
 
-  adc_oneshot_chan_cfg_t chn_cfg = {
-    .atten = ADC_ATTEN_DB_2_5,
-    .bitwidth = ADC_BITWIDTH_DEFAULT,
-  };
-  ESP_ERROR_CHECK(adc_oneshot_config_channel(adc_unit, ADC_CH, &chn_cfg));
-
+  // initialize some values
   TickType_t last = xTaskGetTickCount();
   uint32_t n_samples = 0;
   bool active = false;
@@ -129,8 +125,21 @@ void pres_sens_start(void) {
     mean_calc(&stats.mean);
 
     ESP_LOGI(TAG, "mean: %f, spread: %f", stats.mean, stats.spread);
-
-
-
   }
+}
+
+
+void pres_sens_start(void) {
+
+  adc_oneshot_unit_handle_t adc_unit = adc_hub_get(ADC_UNIT_1);
+
+  adc_oneshot_chan_cfg_t chn_cfg = {
+    .atten = ADC_ATTEN_DB_2_5,
+    .bitwidth = ADC_BITWIDTH_DEFAULT,
+  };
+  ESP_ERROR_CHECK(adc_oneshot_config_channel(adc_unit, ADC_CH, &chn_cfg));
+
+  // create this as task
+  xTaskCreate(pres_sens_task, "pressure_sensor", 3072, (void*)adc_unit, 5, NULL);
+
 }

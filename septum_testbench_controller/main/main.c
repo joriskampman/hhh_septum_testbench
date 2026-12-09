@@ -14,9 +14,8 @@
 #include "relay_controller.h"
 #include "adc_hub.h"
 #include "pressure_sensor.h"
-
-#define ADC_PRES_SENS ADC_UNIT_1
-#define F_PUMP_BASE_HZ 1.0f
+#include "frequency_adjust.h"
+#include "display_component.h"
 
 
 static const char *TAG = "APP_MAIN";
@@ -63,9 +62,14 @@ void app_main(void) {
 
   */
   // start pressure sensor (pres_sens) task
-  pres_sens_start();
+  // pres_sens_start();
+  // freq_adj_start(); 
+  ESP_LOGI(TAG, "Attempting to start DISPLAY");
+  display_start();
+  // relay_controller_start();
 
   /*
+
   while (1) {
     done = (bool)(deadline < esp_timer_get_time());
     ESP_LOGI(TAG, "done = %d", done);
