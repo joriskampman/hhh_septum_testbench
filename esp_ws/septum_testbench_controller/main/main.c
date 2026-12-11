@@ -1,9 +1,12 @@
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/projdefs.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "hal/adc_types.h"
@@ -19,7 +22,7 @@
 
 
 static const char *TAG = "APP_MAIN";
-
+QueueHandle_t queue = NULL;
 
 static uint16_t pres_sens_adc_raw[2][10];
 
@@ -64,6 +67,8 @@ void app_main(void) {
   // start pressure sensor (pres_sens) task
   // pres_sens_start();
   // freq_adj_start(); 
+  QueueHandle_t queue = xQueueCreate(5, sizeof(float));
+  
   ESP_LOGI(TAG, "Attempting to start DISPLAY");
   display_start();
   // relay_controller_start();
